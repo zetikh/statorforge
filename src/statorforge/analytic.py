@@ -59,7 +59,8 @@ def kt_analytic(dp: DesignParams, gap: GapField, n_turns: int) -> float:
         r_o_m = min(r_o * 1e-3, gap.r_out_m)
         if r_o_m > r_i_m:
             s_sum += r_o_m ** 2 - r_i_m ** 2
-    return 1.5 * kw * b1 * coils_per_phase * dp.layers * s_sum
+    return (1.5 * kw * b1 * coils_per_phase * dp.layers * s_sum
+            / dp.parallel_paths)
 
 
 def r_phase_analytic(dp: DesignParams, fab: FabLimits, n_turns: int,
@@ -75,7 +76,7 @@ def r_phase_analytic(dp: DesignParams, fab: FabLimits, n_turns: int,
         length_mm += 2 * (r_o - r_i) + 2 * ha_o * r_o + 2 * ha_i * r_i
     length_m = length_mm * 1e-3 * dp.layers * (dp.coils // 3)
     area = w * 1e-3 * fab.copper_thickness_m
-    return rho_cu(temp_c) * length_m / area
+    return rho_cu(temp_c) * length_m / area / dp.parallel_paths ** 2
 
 
 @dataclass
@@ -106,7 +107,8 @@ def quick_perf(dp: DesignParams, gap: GapField, fab: FabLimits,
     omega_m = speed_rpm * 2 * math.pi / 60
     e_pk = kt / 1.5 * omega_m   # = lambda'_1 * omega_m (per phase, aligned)
     v_needed = e_pk + i_pk * r  # inductance ignored at quick stage
-    j = i_rms / (dp.trace_w_mm * fab.copper_thickness_m * 1e3)
+    j = (i_rms / dp.parallel_paths) / (
+        dp.trace_w_mm * fab.copper_thickness_m * 1e3)
     return QuickPerf(kt=kt, r_phase=r, n_turns=n, i_pk=i_pk, p_cu=p_cu,
                      v_needed_pk=v_needed, j_rms=j,
                      feasible_v=v_needed <= 0.95 * vdc / math.sqrt(3))

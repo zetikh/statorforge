@@ -94,6 +94,39 @@ def make_plan(q: int, p: int, _validate: bool = True) -> WindingPlan:
     return WindingPlan(coils=q, poles=p, layout=layout, winding_factor=kd * kp)
 
 
+def valid_parallel_counts(q: int, p: int) -> List[int]:
+    """Parallel path counts n for which splitting the coils into n
+    contiguous angular blocks yields IDENTICAL complex EMF phasor sums per
+    phase in every block (no circulating currents). Always includes 1."""
+    plan = make_plan(q, p, _validate=False)
+    pp = p // 2
+    out = [1]
+    for n in range(2, q // 3 + 1):
+        if q % n or (q // 3) % n:
+            continue
+        block = q // n
+        ok = True
+        for phase in range(3):
+            sums = []
+            for g in range(n):
+                s = 0j
+                cnt = 0
+                for i in range(g * block, (g + 1) * block):
+                    ph, sgn = plan.layout[i]
+                    if ph == phase:
+                        s += sgn * cmath.exp(1j * (2 * math.pi * i / q * pp))
+                        cnt += 1
+                if cnt != q // 3 // n:
+                    ok = False
+                sums.append(s)
+            if any(abs(s - sums[0]) > 1e-9 * max(abs(sums[0]), 1e-12)
+                   for s in sums[1:]):
+                ok = False
+        if ok:
+            out.append(n)
+    return out
+
+
 def phase_balance(plan: WindingPlan) -> Tuple[float, float]:
     """Return (max relative magnitude error, max angle error rad from 120 deg).
 

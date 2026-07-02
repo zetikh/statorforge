@@ -83,7 +83,9 @@ def summary_dict(spec: Spec, res: OptResult) -> dict:
             "board_od_mm": round(2 * lay.board.r_out, 1),
             "bore_mm": round(2 * lay.board.r_bore, 1),
             "board_thickness_mm": spec.fab.board_thickness_mm,
-            "connection": "wye (star), all coils in series per phase",
+            "parallel_paths": dp.parallel_paths,
+            "connection": f"wye (star), {dp.parallel_paths} parallel "
+                          f"path(s) per phase",
         },
         "field": {
             "b_gap_plateau_t": round(model.gap.b_g, 4),
@@ -127,9 +129,12 @@ def summary_dict(spec: Spec, res: OptResult) -> dict:
 
 
 def write_datasheet(spec: Spec, res: OptResult, outdir: str,
-                    with_plots: bool = True) -> dict:
+                    with_plots: bool = True,
+                    validation: Optional[dict] = None) -> dict:
     os.makedirs(outdir, exist_ok=True)
     d = summary_dict(spec, res)
+    if validation:
+        d["field_validation"] = validation
     with open(os.path.join(outdir, "design.json"), "w", encoding="utf-8") as f:
         json.dump(d, f, indent=2)
     if with_plots:
@@ -185,7 +190,24 @@ def write_datasheet(spec: Spec, res: OptResult, outdir: str,
           "",
           f"Numeric-vs-analytic Kt cross-check: "
           f"{d['performance']['kt_num_vs_analytic_pct']} % deviation.",
-          "",
+          ""]
+    if validation:
+        md += ["## Independent field validation (built-in 2-D FD solver)",
+               "",
+               "| | FD solver | Analytic model | Deviation |",
+               "|---|---|---|---|",
+               f"| Gap plateau B_g | {validation['b_plateau_fd_t']} T | "
+               f"{validation['b_plateau_analytic_t']} T | "
+               f"{validation['dev_plateau_pct']} % |",
+               f"| Fundamental B1 | {validation['b1_fd_t']} T | "
+               f"{validation['b1_analytic_t']} T | "
+               f"{validation['dev_b1_pct']} % |",
+               "",
+               f"Grid {validation['grid']}, converged: "
+               f"{validation['converged']}. A FEMM script for external FEA "
+               f"cross-checking is included in the output folder.",
+               ""]
+    md += ["",
           "![torque speed](torque_speed.png)",
           "![efficiency](efficiency.png)",
           "",

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "statorforge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Open PCB stator motor CAD: spec in, manufacturable axial-flux PCB stator design + Gerbers out"
 readme = "README.md"
 license = { text = "MIT" }
@@ -23,6 +23,7 @@ dev = ["pytest>=7", "gerbonara>=1.1"]
 
 [project.scripts]
 statorforge = "statorforge.cli:main"
+statorforge-app = "statorforge.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

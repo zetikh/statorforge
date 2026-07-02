@@ -28,6 +28,16 @@
 
 Numeric-vs-analytic Kt cross-check: -15.0 % deviation.
 
+## Independent field validation (built-in 2-D FD solver)
+
+| | FD solver | Analytic model | Deviation |
+|---|---|---|---|
+| Gap plateau B_g | 0.8243 T | 0.7933 T | 3.9 % |
+| Fundamental B1 | 0.9782 T | 0.9822 T | -0.41 % |
+
+Grid 192x103, converged: True. A FEMM script for external FEA cross-checking is included in the output folder.
+
+
 ![torque speed](torque_speed.png)
 ![efficiency](efficiency.png)
 

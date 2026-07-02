@@ -23,9 +23,14 @@ pretty — it is built to be **correct first**.
    - numeric-vs-analytic torque-constant cross-check (two independent
      computations must agree);
    - voltage/current/thermal feasibility at the rated point.
-4. **Export** — Gerber X2 + Excellon drill files (KiCad-style naming, accepted
-   by JLCPCB/PCBWay/etc.), SVG preview, JSON + Markdown datasheet with
-   torque-speed and efficiency curves, magnet/rotor BOM.
+4. **Validate** (v0.2) — a built-in 2-D finite-difference magnetostatic
+   solver independently re-computes the air-gap field on every run and
+   reports its deviation from the analytic model; a FEMM script is emitted
+   for external FEA cross-checking.
+5. **Export** — Gerber X2 + Excellon drill files (accepted by
+   JLCPCB/PCBWay/etc.), a native KiCad 7/8 `.kicad_pcb` project, SVG
+   preview, JSON + Markdown datasheet with torque-speed and efficiency
+   curves, magnet/rotor BOM.
 
 The physics engine integrates back-EMF and torque with the Lorentz (BLv)
 method **over the real trace geometry** — winding factor, coil polarity and
@@ -46,14 +51,19 @@ statorforge quick -t 0.2 -n 2400 -v 48 --od 120 -o out/
 
 # or the local web UI
 statorforge serve                        # http://127.0.0.1:8151
+
+# or build the double-clickable single-file Windows app
+build_exe.bat                            # -> dist\StatorForge.exe
 ```
 
 Outputs land in `out/`:
 
 ```
 blower_50w-gerbers.zip # send this to a PCB fab (1.2 mm board, 2 oz copper)
+blower_50w.kicad_pcb   # open/modify/DRC the board in KiCad 7/8
+blower_50w_femm.lua    # optional external FEA cross-check (FEMM 4.2)
 preview.svg            # all copper layers + rotor magnet ghost
-datasheet.md           # human datasheet with plots
+datasheet.md           # human datasheet with plots + field validation
 design.json            # machine-readable full results
 drc_report.txt         # proof the design is clean
 spec_used.yaml         # exact spec incl. chosen design params
@@ -70,19 +80,21 @@ cogging, no core loss — losses are copper I²R + trace eddy currents.
 The datasheet tells you exactly what magnets/rotor to build around the board
 (pole count, wedge dimensions, thickness, back-iron, air gap).
 
-## Honesty / limitations (v0.1)
+## Honesty / limitations (v0.2)
 
-- Air-gap field is a 1-D analytical model (square wave + harmonics, magnet
-  circuit with recoil permeability): typically within ~10-15 % of 3-D FEA.
-  Kt/Ke predictions inherit that accuracy. **Prototype before production.**
+- Air-gap field: 1-D analytical model, now cross-checked on every run by
+  the built-in 2-D FD solver (which captures inter-pole fringing); both are
+  2-D idealisations — radial edge effects are not modelled. Kt/Ke accuracy
+  ~10 % expected vs hardware. **Prototype before production.**
 - Inductance is a Mohan current-sheet estimate (±40 %) — fine for drive
   selection, not for detailed control tuning.
 - Trace eddy loss uses the thin-strip approximation (width ≪ skin depth).
 - Thermal model is a lumped h·A estimate; no hotspot map.
-- Series-only coil connection (no parallel paths), 3-phase only, one board.
+- 3-phase, wye, one board; parallel paths supported where machine symmetry
+  guarantees equal path EMFs.
 
-Roadmap: FEMM/FEA validation hooks, parallel winding paths, halbach rotors,
-segmented/ring stators, thermal map, KiCad project export, cost model.
+Roadmap: halbach rotors, segmented/ring stators, thermal map, delta
+connection, cost model, multi-stack machines.
 
 ## License
 

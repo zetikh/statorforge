@@ -42,4 +42,5 @@ design:
   turns_per_layer: 3
   coil_fill: 0.92
   ring_trace_w_mm: 1.0
+  parallel_paths: 1
 name: blower_50w

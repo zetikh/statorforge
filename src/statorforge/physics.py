@@ -50,14 +50,28 @@ class Pieces:
     length: np.ndarray     # piece length [m]
     width: np.ndarray      # trace width [m]
     phase_idx: np.ndarray  # 0,1,2 for A,B,C ; -1 for non-phase copper
+    path_idx: np.ndarray = None   # parallel-path index of coil copper; -1
+
+
+def _coil_index(node: str) -> int:
+    """Coil index from node names like 'A.c7.L2', else -1."""
+    if ".c" not in node:
+        return -1
+    try:
+        return int(node.split(".c")[1].split(".")[0])
+    except (ValueError, IndexError):
+        return -1
 
 
 def discretize(layout: Layout, ds_mm: float = 0.75) -> Pieces:
-    rs, ths, drs, lens, ws, phs = [], [], [], [], [], []
+    rs, ths, drs, lens, ws, phs, pth = [], [], [], [], [], [], []
+    block = layout.design.coils // layout.design.parallel_paths
     for it in layout.items:
         if it.kind != "trace" or len(it.path) < 2:
             continue
         pi = PHASES.index(it.phase) if it.phase in PHASES else -1
+        ci = _coil_index(it.node)
+        path_id = (ci // block) if ci >= 0 else -1
         pts = np.asarray(it.path, dtype=float)
         seg_v = np.diff(pts, axis=0)
         seg_len = np.hypot(seg_v[:, 0], seg_v[:, 1])
@@ -78,9 +92,11 @@ def discretize(layout: Layout, ds_mm: float = 0.75) -> Pieces:
             lens.append(np.full(n, L / n * 1e-3))
             ws.append(np.full(n, it.width * 1e-3))
             phs.append(np.full(n, pi, dtype=int))
+            pth.append(np.full(n, path_id, dtype=int))
     return Pieces(r=np.concatenate(rs), theta=np.concatenate(ths),
                   dr=np.concatenate(drs), length=np.concatenate(lens),
-                  width=np.concatenate(ws), phase_idx=np.concatenate(phs))
+                  width=np.concatenate(ws), phase_idx=np.concatenate(phs),
+                  path_idx=np.concatenate(pth))
 
 
 # --------------------------------------------------------------------------
@@ -121,6 +137,9 @@ class MotorModel:
             for bn, n in zip(self.gap.harmonics, self.gap.harmonic_orders()):
                 acc += bn * np.cos(n * pp * (th_p - th_r[None, :]))
             lam[ph] = (acc * wp).sum(axis=0)
+        # n parallel paths: terminal flux linkage = chain total / n
+        # (each path sees 1/n of the coils; paths verified EMF-identical)
+        lam /= self.layout.design.parallel_paths
         self._lam = lam
         self._rotor_angles = th_r
         # fundamental (amplitude, phase) of each lambda'
@@ -129,6 +148,38 @@ class MotorModel:
             c = 2 * np.mean(lam[ph] * np.cos(pp * th_r))
             s = 2 * np.mean(lam[ph] * np.sin(pp * th_r))
             self.fundamentals.append((math.hypot(c, s), math.atan2(s, c)))
+
+    def path_emf_balance(self) -> float:
+        """Max relative deviation of the fundamental EMF between parallel
+        paths of the same phase (circulating-current risk indicator)."""
+        n_par = self.layout.design.parallel_paths
+        if n_par == 1:
+            return 0.0
+        pp = self.gap.pole_pairs
+        th_r = self._rotor_angles
+        p = self.pieces
+        mask = (p.r >= self.gap.r_in_m) & (p.r <= self.gap.r_out_m)
+        w_int = p.r * p.dr * mask
+        worst = 0.0
+        for ph in range(3):
+            amps = []
+            for g in range(n_par):
+                sel = (p.phase_idx == ph) & (p.path_idx == g)
+                if not sel.any():
+                    continue
+                th_p = p.theta[sel][:, None]
+                wp = w_int[sel][:, None]
+                acc = np.zeros((int(sel.sum()), len(th_r)))
+                for bn, n in zip(self.gap.harmonics,
+                                 self.gap.harmonic_orders()):
+                    acc += bn * np.cos(n * pp * (th_p - th_r[None, :]))
+                lam_g = (acc * wp).sum(axis=0)
+                c = 2 * np.mean(lam_g * np.cos(pp * th_r))
+                s = 2 * np.mean(lam_g * np.sin(pp * th_r))
+                amps.append(math.hypot(c, s))
+            if len(amps) > 1:
+                worst = max(worst, (max(amps) - min(amps)) / max(amps))
+        return worst
 
     def balance_report(self) -> Tuple[float, float]:
         amps = [f[0] for f in self.fundamentals]
@@ -178,7 +229,8 @@ class MotorModel:
             r_ph += n_vias * VIA_R_OHM
             tot += r_ph
             counts += 1
-        return tot / counts
+        # summed copper = n_par chains in series; terminal R = chain/n_par
+        return tot / counts / self.layout.design.parallel_paths ** 2
 
     def inductance_phase(self) -> float:
         dp = self.layout.design
@@ -194,7 +246,8 @@ class MotorModel:
         c1, c2, c3, c4 = 1.00, 2.46, 0.00, 0.20
         l_coil = MU0 * n_c ** 2 * d_avg * c1 / 2 * (
             m.log(c2 / max(rho_f, 1e-3)) + c3 * rho_f + c4 * rho_f ** 2)
-        return l_coil * (self.layout.design.coils // 3)
+        n_par = self.layout.design.parallel_paths
+        return l_coil * (self.layout.design.coils // 3) / n_par ** 2
 
     # -- losses ---------------------------------------------------------------
     def eddy_loss(self, speed_rpm: float, temp_c: float = 60.0) -> float:
@@ -251,10 +304,9 @@ class MotorModel:
         p_out = torque_nm * omega_m
         p_mech = req.mech_loss_frac * p_out
         p_in = p_out + p_cu + p_eddy + p_mech
-        t_cu_area = None
-        # current density on coil traces
+        # current density on coil traces (per parallel path)
         dp = self.layout.design
-        j_rms = (i_pk / math.sqrt(2)) / (
+        j_rms = (i_pk / dp.parallel_paths / math.sqrt(2)) / (
             dp.trace_w_mm * self.spec.fab.copper_thickness_m * 1e3)  # A/mm2
         return OpPoint(
             torque_nm=torque_nm, speed_rpm=speed_rpm, i_pk=i_pk,
@@ -281,7 +333,7 @@ class MotorModel:
         i_cap = req.i_max_a
         if i_cap is None:
             dp = self.layout.design
-            i_cap = 10.0 * math.sqrt(2) * (
+            i_cap = 10.0 * math.sqrt(2) * dp.parallel_paths * (
                 dp.trace_w_mm * self.spec.fab.copper_thickness_m * 1e3)
         out = []
         for rpm in np.linspace(rpm_max / n_pts, rpm_max, n_pts):

@@ -78,20 +78,29 @@ def _stage1(spec: Spec) -> List[Candidate]:
                     n_max = analytic.turns_fit_estimate(dp_base, fab)
                     if n_max < 2:
                         continue
+                    from .winding import valid_parallel_counts
                     tried = set()
-                    for frac in (1.0, 0.7, 0.5, 0.35, 0.25):
-                        n = max(2, int(round(frac * n_max)))
-                        if n in tried:
-                            continue
-                        tried.add(n)
-                        dp = copy.deepcopy(dp_base)
-                        dp.turns_per_layer = n
-                        qp = analytic.quick_perf(dp, gap, fab,
-                                                 req.torque_nm,
-                                                 req.speed_rpm, req.vdc)
-                        if qp.feasible_v:
+                    found = False
+                    # prefer max turns & few paths (best efficiency, least
+                    # complexity); descend until the voltage window fits
+                    for n_par in valid_parallel_counts(q, p):
+                        for frac in (1.0, 0.7, 0.5, 0.35, 0.25):
+                            n = max(2, int(round(frac * n_max)))
+                            if (n, n_par) in tried:
+                                continue
+                            tried.add((n, n_par))
+                            dp = copy.deepcopy(dp_base)
+                            dp.turns_per_layer = n
+                            dp.parallel_paths = n_par
+                            qp = analytic.quick_perf(dp, gap, fab,
+                                                     req.torque_nm,
+                                                     req.speed_rpm, req.vdc)
+                            if qp.feasible_v:
+                                found = True
+                                break
+                        if found:
                             break
-                    else:
+                    if not found:
                         continue
                     if qp.n_turns < 2 or not qp.feasible_v:
                         continue

@@ -98,10 +98,18 @@ class DesignParams:
     turns_per_layer: Optional[int] = None   # None -> max that fits
     coil_fill: float = 0.92                 # coil wedge angular fill factor
     ring_trace_w_mm: float = 1.0            # interconnect ring/spoke width
+    parallel_paths: int = 1                 # parallel winding paths per phase
 
     def validate(self, fab: FabLimits) -> None:
-        from .winding import validate_combo
+        from .winding import validate_combo, valid_parallel_counts
         validate_combo(self.coils, self.poles)
+        if self.parallel_paths not in valid_parallel_counts(self.coils,
+                                                            self.poles):
+            raise ValueError(
+                f"{self.parallel_paths} parallel paths invalid for "
+                f"{self.coils}/{self.poles} (allowed: "
+                f"{valid_parallel_counts(self.coils, self.poles)}); unequal "
+                f"path EMFs would drive circulating currents")
         if self.layers % 2:
             raise ValueError("layers must be even")
         if self.layers > fab.layers:

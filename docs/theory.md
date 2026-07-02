@@ -135,6 +135,33 @@ Interconnects use radial spokes (layer 1) + concentric arc tracks (layer 2)
 with greedy interval colouring for track reuse — same-layer crossings are
 impossible by construction.
 
+## 7b. Parallel winding paths (v0.2)
+
+`parallel_paths = n` splits each phase's coils into n contiguous angular
+blocks connected in parallel between the phase feed bus and the neutral bus
+(the interconnect arc tracks act as buses with multiple taps). A grouping
+is only permitted when every block has an IDENTICAL complex EMF phasor sum
+per phase — checked numerically from the star of slots, which is equivalent
+to requiring the split to follow a rotational symmetry of the machine
+(including antipodal symmetries where both the phasor and the belt sign
+flip). Unequal path EMFs would drive circulating currents. Terminal
+quantities scale as: Kt, Ke x 1/n; R, L x 1/n²; per-trace current = I/n.
+The physics engine additionally verifies path-EMF balance on the real
+generated geometry.
+
+## 7c. Numerical field validation (v0.2)
+
+Every design run re-computes the air-gap field with a 2-D finite-difference
+magnetostatic solver on the classic linearised slice at the mean coil
+radius: one pole pair, periodic in the tangential direction, the full
+yoke-magnet-gap-board-gap-magnet-yoke stack, vector potential A_z,
+5-point stencil with harmonic face reluctivities, red-black SOR. Magnets
+enter via their equivalent currents (curl M). The solver captures
+inter-pole fringing and finite yoke permeability that the analytic model
+ignores; the datasheet reports plateau and fundamental deviations (a
+warning fires above 12 %). A FEMM 4.2 Lua script of the same slice is also
+emitted for external, independently implemented FEA cross-checking.
+
 ## 8. Gerber output
 
 RS-274X with X2 attributes, 4.6 mm coordinates, stroked polylines and

@@ -40,6 +40,18 @@ def run_design(spec: Spec, outdir: str, verbose: bool = True) -> dict:
         raise RuntimeError(f"{len(violations)} DRC violations "
                            f"(see {drc_path}); design NOT exported")
 
+    # independent numerical validation of the field model (2-D FD solver)
+    from .femm_export import write_femm_script
+    from .kicad_export import write_kicad
+    from .validation import validate_field
+    r_mean = (res.dp.r_coil_in_mm + res.dp.r_coil_out_mm) / 2
+    fv = validate_field(spec.magnets, spec.envelope, spec.fab,
+                        res.dp.poles, r_mean)
+    if not fv.converged or abs(fv.dev_b1_pct) > 12.0:
+        print(f"WARNING: FD field validation deviates "
+              f"{fv.dev_b1_pct:.1f}% from the analytic model -- "
+              f"treat Kt/Ke predictions with extra caution")
+
     # exports
     zpath = write_gerber_zip(res.layout, outdir, spec.name)
     save_svg(res.layout, os.path.join(outdir, "preview.svg"),
@@ -47,7 +59,11 @@ def run_design(spec: Spec, outdir: str, verbose: bool = True) -> dict:
              magnet_r_out=res.dp.r_coil_out_mm + 1.0,
              title=f"{spec.name}  {res.dp.poles}p/{res.dp.coils}c "
                    f"{res.dp.layers}L")
-    summary = write_datasheet(spec, res, outdir)
+    kicad_path = write_kicad(res.layout, outdir, spec.name)
+    femm_path = write_femm_script(spec.magnets, spec.envelope, spec.fab,
+                                  res.dp.poles, r_mean, outdir, spec.name)
+    summary = write_datasheet(spec, res, outdir,
+                              validation=fv.summary())
     with open(os.path.join(outdir, "spec_used.yaml"), "w",
               encoding="utf-8") as f:
         d = spec.to_dict()
@@ -56,6 +72,8 @@ def run_design(spec: Spec, outdir: str, verbose: bool = True) -> dict:
 
     summary["files"] = {
         "gerber_zip": zpath,
+        "kicad_pcb": kicad_path,
+        "femm_script": femm_path,
         "preview_svg": os.path.join(outdir, "preview.svg"),
         "datasheet_md": os.path.join(outdir, "datasheet.md"),
         "design_json": os.path.join(outdir, "design.json"),

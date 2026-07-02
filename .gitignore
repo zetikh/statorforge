@@ -1,5 +1,9 @@
 __pycache__/
 *.pyc
+*.spec
+build_output.txt
+test_output.txt
+demo_output.txt
 *.egg-info/
 build/
 dist/

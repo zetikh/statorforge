@@ -33,7 +33,7 @@ def _xy(x: float, y: float) -> str:
 class _GerberFile:
     def __init__(self, function: str, polarity: str = "Positive"):
         self.head: List[str] = [
-            "%TF.GenerationSoftware,zetikh,statorforge,0.1.0*%",
+            "%TF.GenerationSoftware,zetikh,statorforge,0.2.0*%",
             f"%TF.FileFunction,{function}*%",
             f"%TF.FilePolarity,{polarity}*%",
             "%FSLAX46Y46*%",
@@ -211,7 +211,7 @@ def write_gerbers(layout: Layout, outdir: str, name: str = "stator"
 
 def _excellon(holes: Dict[float, List[Tuple[float, float]]], plated: bool
               ) -> str:
-    lines = ["M48", "; statorforge 0.1.0", "METRIC,TZ"]
+    lines = ["M48", "; statorforge 0.2.0", "METRIC,TZ"]
     tools = sorted(holes.keys())
     for i, dia in enumerate(tools, start=1):
         lines.append(f"T{i}C{dia:.3f}")

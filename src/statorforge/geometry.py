@@ -482,6 +482,17 @@ def build_layout(spec: Spec) -> Layout:
     # collect arcs: (start_angle, span, node, taps)  -- direction chosen short
     arcs = []
 
+    def covering_arc(angles: List[float]) -> Tuple[float, float]:
+        """Shortest circular arc covering all given angles: start after the
+        largest angular gap, span = 2*pi - largest gap."""
+        a = sorted(x % (2 * math.pi) for x in angles)
+        if len(a) == 1:
+            return a[0], 0.0
+        gaps = [((a[(i + 1) % len(a)] - a[i]) % (2 * math.pi))
+                for i in range(len(a))]
+        big = gaps.index(max(gaps))
+        return a[(big + 1) % len(a)], 2 * math.pi - max(gaps)
+
     def add_arc(th_a: float, th_b: float, node: str):
         ccw_span = (th_b - th_a) % (2 * math.pi)
         if ccw_span <= math.pi:
@@ -490,47 +501,39 @@ def build_layout(spec: Spec) -> Layout:
             arcs.append({"start": th_b, "span": (2 * math.pi) - ccw_span,
                          "node": node})
 
-    spokes = []   # (angle, r_from, r_to placeholder->track, node, endpoint xy)
+    n_par = dp.parallel_paths
+    block = q // n_par
 
     link_taps: List[Tuple[str, float, str]] = []  # (arc node, angle, term node)
     for ph in PHASES:
         cs = phase_coils[ph]
-        # feed: pad -> first coil in-terminal
-        th_pad = pad_angles[ph]
-        th_in0 = ang_of(coil_in_pts[cs[0]])
-        add_arc(th_pad, th_in0, f"{ph}.feed")
-        link_taps.append((f"{ph}.feed", th_pad, f"pad{ph}"))
-        link_taps.append((f"{ph}.feed", th_in0, f"{ph}.c{cs[0]}.L0"))
-        # series links
-        for a, b in zip(cs[:-1], cs[1:]):
-            th_o = ang_of(coil_out_pts[a])
-            th_i = ang_of(coil_in_pts[b])
-            node = f"{ph}.link{a}_{b}"
-            add_arc(th_o, th_i, node)
-            link_taps.append((node, th_o, f"{ph}.c{a}.out"))
-            link_taps.append((node, th_i, f"{ph}.c{b}.L0"))
-        # last coil -> neutral
-        th_last = ang_of(coil_out_pts[cs[-1]])
-        link_taps.append(("N.arc", th_last, f"{ph}.c{cs[-1]}.out"))
+        paths = [[c for c in cs if c // block == g] for g in range(n_par)]
+        # feed bus: pad + the first coil of every parallel path
+        feed_angles = [pad_angles[ph]] + \
+            [ang_of(coil_in_pts[p[0]]) for p in paths]
+        f_start, f_span = covering_arc(feed_angles)
+        arcs.append({"start": f_start, "span": f_span, "node": f"{ph}.feed"})
+        link_taps.append((f"{ph}.feed", pad_angles[ph], f"pad{ph}"))
+        for p in paths:
+            link_taps.append((f"{ph}.feed", ang_of(coil_in_pts[p[0]]),
+                              f"{ph}.c{p[0]}.L0"))
+            # series links inside the path
+            for a, b in zip(p[:-1], p[1:]):
+                th_o = ang_of(coil_out_pts[a])
+                th_i = ang_of(coil_in_pts[b])
+                node = f"{ph}.link{a}_{b}"
+                add_arc(th_o, th_i, node)
+                link_taps.append((node, th_o, f"{ph}.c{a}.out"))
+                link_taps.append((node, th_i, f"{ph}.c{b}.L0"))
+            # path end -> neutral bus
+            link_taps.append(("N.arc", ang_of(coil_out_pts[p[-1]]),
+                              f"{ph}.c{p[-1]}.out"))
 
-    # neutral arc spans its three taps (shortest cover)
-    n_angles = sorted(t[1] for t in link_taps if t[0] == "N.arc")
-    gaps = [(n_angles[(i + 1) % 3] - n_angles[i]) % (2 * math.pi)
-            for i in range(3)]
-    big = gaps.index(max(gaps))
-    n_start = n_angles[(big + 1) % 3]
-    n_span = (2 * math.pi) - max(gaps)
-    arcs.append({"start": n_start, "span": n_span, "node": "N.arc"})
+    # neutral bus: shortest arc covering all path ends + its test pad
     link_taps.append(("N.arc", pad_angles["N"], "padN"))
-    # extend N arc to reach its pad if outside span
-    rel = (pad_angles["N"] - n_start) % (2 * math.pi)
-    if rel > n_span:
-        alt = (n_start - pad_angles["N"]) % (2 * math.pi)
-        if alt <= (2 * math.pi) - (n_span + rel - n_span):
-            arcs[-1]["start"] = pad_angles["N"] % (2 * math.pi)
-            arcs[-1]["span"] = n_span + alt
-        else:
-            arcs[-1]["span"] = rel
+    n_start, n_span = covering_arc([t[1] for t in link_taps
+                                    if t[0] == "N.arc"])
+    arcs.append({"start": n_start, "span": n_span, "node": "N.arc"})
 
     # ---- track colouring ---------------------------------------------------
     p_ring = max(w_ring + s, via_pad + s) + 0.05

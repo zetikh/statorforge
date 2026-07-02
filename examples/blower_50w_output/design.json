@@ -17,7 +17,8 @@
     "board_od_mm": 112.7,
     "bore_mm": 15.0,
     "board_thickness_mm": 1.2,
-    "connection": "wye (star), all coils in series per phase"
+    "parallel_paths": 1,
+    "connection": "wye (star), 1 parallel path(s) per phase"
   },
   "field": {
     "b_gap_plateau_t": 0.7933,
@@ -67,5 +68,16 @@
     "Inductance is a Mohan current-sheet estimate (+-40%).",
     "Trace eddy loss uses the thin-strip approximation, valid for trace width << skin depth.",
     "Verify a prototype before production. Not affiliated with ECM."
-  ]
+  ],
+  "field_validation": {
+    "method": "2-D FD magnetostatics, linearised slice at mean radius, one pole pair, periodic",
+    "b_plateau_fd_t": 0.8243,
+    "b_plateau_analytic_t": 0.7933,
+    "dev_plateau_pct": 3.9,
+    "b1_fd_t": 0.9782,
+    "b1_analytic_t": 0.9822,
+    "dev_b1_pct": -0.41,
+    "converged": true,
+    "grid": "192x103"
+  }
 }
