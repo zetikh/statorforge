@@ -1,0 +1,45 @@
+requirements:
+  torque_nm: 0.2
+  speed_rpm: 2400
+  vdc: 48
+  i_max_a: null
+  ambient_c: 40
+  cooling_w_m2k: 30
+  max_temp_c: 100
+  mech_loss_frac: 0.015
+envelope:
+  stator_od_mm: 120
+  bore_d_mm: 15
+  air_gap_mm: 1.0
+  mount_holes: 4
+  mount_hole_d_mm: 3.2
+magnets:
+  br_t: 1.3
+  mu_r: 1.05
+  thickness_mm: 3.0
+  pole_coverage: 0.85
+  temp_coeff_per_k: -0.0012
+  magnet_temp_c: 60.0
+  double_rotor: true
+fab:
+  layers: 6
+  copper_oz: 2.0
+  min_trace_mm: 0.15
+  min_space_mm: 0.15
+  via_drill_mm: 0.3
+  via_pad_mm: 0.6
+  board_thickness_mm: 1.2
+  min_annular_mm: 0.13
+  edge_clearance_mm: 0.3
+design:
+  poles: 10
+  coils: 12
+  layers: 6
+  trace_w_mm: 0.7
+  space_mm: 0.15
+  r_coil_in_mm: 17.6
+  r_coil_out_mm: 41.9
+  turns_per_layer: 3
+  coil_fill: 0.92
+  ring_trace_w_mm: 1.0
+name: blower_50w

@@ -1,0 +1,71 @@
+{
+  "name": "blower_50w",
+  "topology": "axial-flux, double-rotor PM, coreless PCB stator",
+  "design": {
+    "poles": 10,
+    "coils": 12,
+    "layers": 6,
+    "turns_per_layer": 3,
+    "turns_per_coil": 18,
+    "turns_per_phase": 72,
+    "winding_factor": 0.933,
+    "trace_mm": 0.7,
+    "space_mm": 0.15,
+    "copper_oz": 2.0,
+    "r_coil_in_mm": 17.6,
+    "r_coil_out_mm": 41.9,
+    "board_od_mm": 112.7,
+    "bore_mm": 15.0,
+    "board_thickness_mm": 1.2,
+    "connection": "wye (star), all coils in series per phase"
+  },
+  "field": {
+    "b_gap_plateau_t": 0.7933,
+    "b1_fundamental_t": 0.9822,
+    "magnet": "3.0 mm NdFeB (Br=1.3 T), 85% coverage, double rotor with back iron",
+    "air_gap_mm_per_side": 1.0
+  },
+  "performance": {
+    "kt_nm_per_apk": 0.1096,
+    "kt_analytic_crosscheck": 0.12896,
+    "kt_num_vs_analytic_pct": -15.0,
+    "ke_phase_pk_v_per_krpm": 7.652,
+    "ke_ll_rms_v_per_krpm": 9.371,
+    "r_phase_ohm_25c": 1.9463,
+    "l_phase_uh_est": 26.8,
+    "torque_ripple_pct": 3.95,
+    "emf_balance_mag_err_pct": 0.043,
+    "emf_balance_ang_err_deg": 0.039
+  },
+  "rated_point": {
+    "torque_nm": 0.2,
+    "speed_rpm": 2400,
+    "i_pk": 1.824813,
+    "i_rms": 1.29033765,
+    "kt": 0.10960027,
+    "ripple": 0.03949153,
+    "r_phase_ohm": 2.25713238,
+    "l_phase_h": 2.678e-05,
+    "v_phase_pk": 22.48263009,
+    "v_available_pk": 26.32717228,
+    "voltage_ok": true,
+    "p_out_w": 50.26548246,
+    "p_cu_w": 11.27418153,
+    "p_eddy_w": 4.43266342,
+    "p_mech_w": 0.75398224,
+    "efficiency": 0.75330829,
+    "board_temp_c": 66.71544199,
+    "temp_ok": true,
+    "j_rms_a_mm2": 26.48476292
+  },
+  "mass_estimate_kg": {
+    "magnets": 0.188
+  },
+  "model_notes": [
+    "Analytical 1-D air-gap field model (square wave + Fourier); expect ~10-15% deviation vs 3-D FEA / measurement.",
+    "Torque/EMF integrated over the real generated copper geometry.",
+    "Inductance is a Mohan current-sheet estimate (+-40%).",
+    "Trace eddy loss uses the thin-strip approximation, valid for trace width << skin depth.",
+    "Verify a prototype before production. Not affiliated with ECM."
+  ]
+}

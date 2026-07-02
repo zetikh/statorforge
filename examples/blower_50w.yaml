@@ -1,0 +1,29 @@
+# 50 W-class HVAC blower motor (the shipped validated demo).
+#
+# Why these numbers: a coreless PCB stator on a 120 mm board with fan
+# airflow (h ~ 30 W/m2K) supports ~15-25 W of continuous copper loss.
+# 0.2 Nm @ 2400 rpm (~50 W out) fits that budget with ~75 % efficiency;
+# a 24 V bus does NOT leave IR headroom at this size, so 48 V (standard
+# for EC fans) is specified.
+name: blower_50w
+requirements:
+  torque_nm: 0.2           # ~50 W at 2400 rpm
+  speed_rpm: 2400
+  vdc: 48
+  ambient_c: 40
+  cooling_w_m2k: 30        # impeller airflow sweeps the stator directly
+  max_temp_c: 100
+envelope:
+  stator_od_mm: 120
+  bore_d_mm: 15
+  air_gap_mm: 1.0
+magnets:
+  br_t: 1.30               # N42
+  thickness_mm: 3.0
+  pole_coverage: 0.85
+fab:
+  layers: 6                # continuous duty needs the copper volume
+  copper_oz: 2.0
+  board_thickness_mm: 1.2
+  min_trace_mm: 0.15
+  min_space_mm: 0.15

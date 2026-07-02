@@ -1,0 +1,17 @@
+%TF.GenerationSoftware,zetikh,statorforge,0.1.0*%
+%TF.FileFunction,Soldermask,Top*%
+%TF.FilePolarity,Negative*%
+%FSLAX46Y46*%
+%MOMM*%
+%ADD10C,2.700000*%
+G01*
+%LPD*%
+D10*
+X52594661Y-14092697D03*
+D10*
+X38501964Y-38501964D03*
+D10*
+X14092697Y-52594661D03*
+D10*
+X-14092697Y-52594661D03*
+M02*
